@@ -4,9 +4,11 @@ using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.CookiePolicy;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Driver;
 using ProyectAPI.Infrastructure;
+using ProyectAPI.Hubs;
 using ProyectAPI.Repositories;
 using ProyectAPI.Services;
 using System.IO;
@@ -73,6 +75,12 @@ builder.Services.AddScoped<EloRepository>();
 builder.Services.AddScoped<EloService>();
 
 builder.Services.AddControllers();
+builder.Services.AddSingleton<IChatRepository, ChatRepository>();
+builder.Services.AddSingleton<ChatSendCoordinator>();
+builder.Services.AddSingleton<IChatPublisher, ChatPublisher>();
+builder.Services.AddSingleton<IUserIdProvider, ChatUserIdProvider>();
+builder.Services.AddScoped<ChatService>();
+builder.Services.AddSignalR(options => options.MaximumReceiveMessageSize = 16 * 1024);
 
 // Configuración de CORS para el Frontend
 builder.Services.AddCors(options =>
@@ -193,6 +201,7 @@ app.UseHttpsRedirection();
 app.UseCookiePolicy();
 
 app.UseCors("AllowFrontend");
+app.Use(ChatOriginPolicy.InvokeAsync);
 
 app.UseAuthentication();
 app.UseAuthorization();
@@ -226,5 +235,6 @@ app.MapGet(
 );
 
 app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();
