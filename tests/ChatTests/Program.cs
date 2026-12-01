@@ -4,6 +4,28 @@ using ProyectAPI.Models;
 using ProyectAPI.Repositories;
 using ProyectAPI.Services;
 
+if (args.Contains("--help"))
+{
+    Console.WriteLine("ChatTests [--atlas | --atlas-browser | --browser-local]");
+    Console.WriteLine("Default: service and loopback HTTP/WebSocket checks without MongoDB.");
+    Console.WriteLine("--atlas: opt-in configured MongoDB connection; writes only to an owned chat_validation_<guid> database and drops it in finally.");
+    Console.WriteLine("--atlas-browser: run Atlas checks then retain the isolated database until POST /__fixture/stop.");
+    Console.WriteLine("--browser-local: loopback browser fixture with in-memory storage only; never loads MongoDB configuration.");
+    return;
+}
+
+if (args.Contains("--browser-local"))
+{
+    await BrowserHost.RunLocalAsync();
+    return;
+}
+
+if (args.Contains("--atlas") || args.Contains("--atlas-browser"))
+{
+    await AtlasChecks.RunAsync(args.Contains("--atlas-browser"));
+    return;
+}
+
 var checks = 0;
 void Check(bool condition, string name) { if (!condition) throw new Exception(name); checks++; Console.WriteLine("PASS " + name); }
 async Task Error(string code, Func<Task> action)
