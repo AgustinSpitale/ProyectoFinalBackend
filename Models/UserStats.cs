@@ -1,5 +1,8 @@
-﻿namespace ProyectAPI.Models;
+﻿using MongoDB.Bson.Serialization.Attributes;
 
+namespace ProyectAPI.Models;
+
+[BsonIgnoreExtraElements]
 public class UserStats
 {
     public int MatchesPlayed { get; set; } = 0;

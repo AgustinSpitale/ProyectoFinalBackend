@@ -1,5 +1,8 @@
-﻿namespace ProyectAPI.Models;
+﻿using MongoDB.Bson.Serialization.Attributes;
 
+namespace ProyectAPI.Models;
+
+[BsonIgnoreExtraElements]
 public class UserGame
 {
     public string GameName { get; set; } = string.Empty;
