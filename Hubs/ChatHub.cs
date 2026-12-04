@@ -1,42 +1,98 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using MongoDB.Bson;
 using ProyectAPI.DTOs;
 using ProyectAPI.Services;
+
 namespace ProyectAPI.Hubs;
 
 [Authorize]
-public sealed class ChatHub(ChatService chat) : Hub
+public sealed class ChatHub : Hub
 {
-    public override Task OnConnectedAsync()
+    private readonly DirectChatService _directChatService;
+    private readonly TeamChatService _teamChatService;
+
+    public ChatHub(DirectChatService directChatService, TeamChatService teamChatService)
     {
-        if (Context.UserIdentifier is null) { Context.Abort(); return Task.CompletedTask; }
-        return base.OnConnectedAsync();
+        _directChatService = directChatService;
+        _teamChatService = teamChatService;
     }
-    public async Task<ChatSendResult> SendMessage(ChatSendRequest? request)
+
+    public static string UserGroup(string userId) => $"user:{userId}";
+    public static string TeamGroup(string teamId) => $"team:{teamId}";
+
+    private string? GetUserId() =>
+        Context.User?.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? Context.User?.FindFirstValue("sub");
+
+    public override async Task OnConnectedAsync()
     {
-        try
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId))
         {
-            if (request is null) throw new ChatOperationException("invalid_request", "Solicitud inválida.");
-            return new(await chat.SendAsync(ChatService.Identity(Context.UserIdentifier), request, Context.ConnectionAborted), null);
+            Context.Abort();
+            return;
         }
-        catch (ChatOperationException e) { return new(null, new(e.Code, e.Message, e.RetryAfterSeconds)); }
-        catch (Exception) { return new(null, new("chat_unavailable", "No se pudo procesar el mensaje. Puedes reintentar con la misma clave.")); }
-    }
-}
 
-public sealed class ChatUserIdProvider : IUserIdProvider
-{
-    public string? GetUserId(HubConnectionContext connection)
+        await Groups.AddToGroupAsync(Context.ConnectionId, UserGroup(userId));
+
+        var teamIds = await _teamChatService.GetUserTeamIdsAsync(userId, Context.ConnectionAborted);
+        foreach (var teamId in teamIds)
+        {
+            await Groups.AddToGroupAsync(Context.ConnectionId, TeamGroup(teamId));
+        }
+
+        await base.OnConnectedAsync();
+    }
+
+    public async Task<bool> JoinTeamChat(string teamId)
     {
-        var id = connection.User?.FindFirstValue(ClaimTypes.NameIdentifier) ?? connection.User?.FindFirstValue("sub");
-        return ObjectId.TryParse(id, out var parsed) ? parsed.ToString() : null;
-    }
-}
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId) || string.IsNullOrWhiteSpace(teamId))
+            return false;
 
-public sealed class ChatPublisher(IHubContext<ChatHub> hub) : IChatPublisher
-{
-    public Task MessageAsync(string[] users, ChatMessageDto message, CancellationToken ct) => hub.Clients.Users(users).SendAsync("MessageReceived", message, ct);
-    public Task ReadAsync(string userId, ChatReadState state, CancellationToken ct) => hub.Clients.User(userId).SendAsync("ReadStateUpdated", state, ct);
+        var isMember = await _teamChatService.IsMemberAsync(userId, teamId, Context.ConnectionAborted);
+        if (!isMember) return false;
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, TeamGroup(teamId));
+        return true;
+    }
+
+    public async Task LeaveTeamChat(string teamId)
+    {
+        if (string.IsNullOrWhiteSpace(teamId)) return;
+        await Groups.RemoveFromGroupAsync(Context.ConnectionId, TeamGroup(teamId));
+    }
+
+    public async Task<SendMessageResult> SendMessage(SendMessageInput input)
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return new SendMessageResult(null, new ChatHubErrorDto("unauthorized", "Sesión inválida."));
+        }
+
+        return await _directChatService.SendMessageAsync(
+            userId,
+            input.ConversationId,
+            input.ClientMessageId,
+            input.Text,
+            Context.ConnectionAborted);
+    }
+
+    public async Task<SendTeamMessageResult> SendTeamMessage(SendTeamMessageInput input)
+    {
+        var userId = GetUserId();
+        if (string.IsNullOrWhiteSpace(userId))
+        {
+            return new SendTeamMessageResult(null, new ChatHubErrorDto("unauthorized", "Sesión inválida."));
+        }
+
+        return await _teamChatService.SendMessageAsync(
+            userId,
+            input.TeamId,
+            input.ClientMessageId,
+            input.Text,
+            Context.ConnectionAborted);
+    }
 }

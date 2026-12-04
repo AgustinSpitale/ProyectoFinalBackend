@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Driver;
+using ProyectAPI.Hubs;
 using ProyectAPI.Infrastructure;
 using ProyectAPI.Hubs;
 using ProyectAPI.Repositories;
@@ -69,10 +70,8 @@ builder.Services.AddScoped<TeamService>();
 
 // Registro de dependencias para el Módulo de Rankings
 builder.Services.AddScoped<RankingService>();
-builder.Services.AddScoped<FrontendReadRepository>();
-builder.Services.AddScoped<FrontendReadService>();
-builder.Services.AddScoped<EloRepository>();
-builder.Services.AddScoped<EloService>();
+builder.Services.AddHostedService<RankingBackfillService>();
+builder.Services.AddScoped<ChatService>();
 
 builder.Services.AddControllers();
 builder.Services.AddSingleton<IChatRepository, ChatRepository>();
@@ -235,6 +234,5 @@ app.MapGet(
 );
 
 app.MapControllers();
-app.MapHub<ChatHub>("/hubs/chat", options => options.CloseOnAuthenticationExpiration = true);
 
 app.Run();
