@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.CookiePolicy;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.IdentityModel.Tokens;
 using MongoDB.Driver;
+using ProyectAPI.Hubs;
 using ProyectAPI.Infrastructure;
 using ProyectAPI.Repositories;
 using ProyectAPI.Services;
@@ -64,6 +65,10 @@ builder.Services.AddScoped<IPointTransactionRepository, PointTransactionReposito
 builder.Services.AddScoped<RankingService>();
 builder.Services.AddHostedService<RankingBackfillService>();
 builder.Services.AddScoped<ChatService>();
+builder.Services.AddScoped<SocialService>();
+builder.Services.AddScoped<DirectChatService>();
+builder.Services.AddScoped<TeamChatService>();
+builder.Services.AddSignalR();
 
 builder.Services.AddControllers();
 
@@ -219,5 +224,6 @@ app.MapGet(
 );
 
 app.MapControllers();
+app.MapHub<ChatHub>("/hubs/chat");
 
 app.Run();

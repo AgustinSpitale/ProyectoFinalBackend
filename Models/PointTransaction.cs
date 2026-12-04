@@ -13,6 +13,7 @@ namespace ProyectAPI.Models
         public string Id { get; set; } = string.Empty;
 
         // Jugador que recibe los puntos. Vacío cuando el movimiento es solo del equipo.
+        [BsonRepresentation(BsonType.ObjectId)]
         public string UserId { get; set; } = string.Empty;
 
         // Equipo asociado (en torneos por equipo también se guarda en los movimientos de sus miembros).

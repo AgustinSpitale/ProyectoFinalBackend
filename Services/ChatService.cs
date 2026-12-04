@@ -327,7 +327,7 @@ namespace ProyectoFinalBackend.Services
 
             if (targetUser == null) return false;
 
-            return targetUser.Following?.Any(f => f == userIdObj) ?? false;
+            return targetUser.Followers?.Any(f => f == userIdObj) ?? false;
         }
 
         public bool DejarDeSeguir(string userId, string targetId)

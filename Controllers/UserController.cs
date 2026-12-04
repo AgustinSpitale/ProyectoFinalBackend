@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ProyectAPI.Services;
 
@@ -9,18 +10,22 @@ namespace ProyectAPI.Controllers;
 [Authorize]
 public class UsersController : ControllerBase
 {
-    private readonly TeamService _teamService;
+    private readonly SocialService _socialService;
 
-    public UsersController(TeamService teamService)
+    public UsersController(SocialService socialService)
     {
-        _teamService = teamService;
+        _socialService = socialService;
     }
 
-    // Búsqueda mínima para invitar usuarios a equipos (RF-11)
+    // Búsqueda de usuarios para ver perfiles, seguir e invitar a equipos (RF-11, RF-35)
     [HttpGet("search")]
-    public async Task<IActionResult> Search([FromQuery] string? query, CancellationToken cancellationToken)
+    public async Task<IActionResult> Search(
+        [FromQuery] string? query,
+        [FromQuery] int limit = 20,
+        CancellationToken cancellationToken = default)
     {
-        var results = await _teamService.SearchUsersAsync(query ?? string.Empty, cancellationToken);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub") ?? string.Empty;
+        var results = await _socialService.SearchPlayersAsync(userId, query, limit, cancellationToken);
         return Ok(results);
     }
 }

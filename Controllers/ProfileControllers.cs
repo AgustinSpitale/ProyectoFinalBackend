@@ -17,15 +17,18 @@ public sealed class ProfileController : ControllerBase
     private readonly IUserRepository _userRepository;
     private readonly ITournamentRepository _tournamentRepository;
     private readonly RankingService _rankingService;
+    private readonly SocialService _socialService;
 
     public ProfileController(
         IUserRepository userRepository,
         ITournamentRepository tournamentRepository,
-        RankingService rankingService)
+        RankingService rankingService,
+        SocialService socialService)
     {
         _userRepository = userRepository;
         _tournamentRepository = tournamentRepository;
         _rankingService = rankingService;
+        _socialService = socialService;
     }
 
     [HttpGet("me")]
@@ -40,6 +43,8 @@ public sealed class ProfileController : ControllerBase
         user.LastActive = DateTime.UtcNow;
         await _userRepository.UpdateAsync(user, cancellationToken);
 
+        var followStatus = await _socialService.GetFollowStatusAsync(user.Id, user.Id, cancellationToken);
+
         return Ok(new
         {
             Id = user.Id,
@@ -50,7 +55,9 @@ public sealed class ProfileController : ControllerBase
             user.Games,
             user.Stats,
             AvatarUrl = user.AvatarUrl,
-            user.LastActive
+            user.LastActive,
+            followStatus.FollowersCount,
+            followStatus.FollowingCount
         });
     }
 
@@ -133,6 +140,9 @@ public sealed class ProfileController : ControllerBase
             return NotFound(new { message = "Usuario no encontrado." });
         }
 
+        var viewerId = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        var followStatus = await _socialService.GetFollowStatusAsync(viewerId, user.Id, cancellationToken);
+
         return Ok(new
         {
             Id = user.Id,
@@ -141,7 +151,12 @@ public sealed class ProfileController : ControllerBase
             user.Games,
             user.Stats,
             AvatarUrl = user.AvatarUrl,
-            user.LastActive
+            user.LastActive,
+            followStatus.FollowersCount,
+            followStatus.FollowingCount,
+            followStatus.IsFollowing,
+            followStatus.FollowsMe,
+            followStatus.MutualFollow
         });
     }
 
